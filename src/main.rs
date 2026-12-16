@@ -1,7 +1,13 @@
 #[derive(Debug, Copy, Clone)]
 enum Transaction {
     Deposit(u64),
-    Withdraw(u64,)
+    Withdraw(u64),
+}
+
+#[derive(Debug)]
+enum BankError {
+    InsufficientFunds { needed: u64, available: u64 },
+    Overflow,
 }
 
 struct Account {
@@ -14,27 +20,28 @@ impl Account {
         Account { id, balance }
     }
 
-    fn deposit(&mut self, amount: u64) -> Option<u64> {
-        match self.balance.checked_add(amount) {
-            Some(new_balance) => {
-                self.balance = new_balance;
-                return Some(new_balance);
-            }
-            None => return None,
-        };
+    fn deposit(&mut self, amount: u64) -> Result<u64, BankError> {
+        let new_balance = self
+            .balance
+            .checked_add(amount)
+            .ok_or(BankError::Overflow)?;
+        self.balance = new_balance;
+        Ok(new_balance)
     }
 
-    fn withdraw(&mut self, amount: u64) -> Option<u64> {
-        match self.balance.checked_sub(amount) {
-            Some(rem_balance) => {
-                self.balance = rem_balance;
-                return Some(rem_balance);
-            }
-            None => return None,
-        };
+    fn withdraw(&mut self, amount: u64) -> Result<u64, BankError> {
+        let rem_balance = self
+            .balance
+            .checked_sub(amount)
+            .ok_or(BankError::InsufficientFunds {
+                needed: amount,
+                available: self.balance,
+            })?;
+        self.balance = rem_balance;
+        Ok(rem_balance)
     }
 
-    fn apply(&mut self, tx: Transaction) -> Option<u64> {
+    fn apply(&mut self, tx: Transaction) -> Result<u64, BankError> {
         match tx {
             Transaction::Deposit(amount) => self.deposit(amount),
             Transaction::Withdraw(amount) => self.withdraw(amount),
@@ -46,27 +53,27 @@ fn main() {
     let mut acc1 = Account::new(21, 100);
     println!("======= Transactions for Account {:?} =======", acc1.id);
     match acc1.deposit(50) {
-        Some(rem_balance) => println!("Deposit Success!, Your Remaining Balance is {rem_balance}"),
-        None => println!("Failed to Deposit, Balance {:?}", acc1.balance),
+        Ok(rem_balance) => println!("Deposit Success!, Your Remaining Balance is {rem_balance}"),
+        Err(e) => println!("Failed to Deposit: {:?}, Balance {:?}", e, acc1.balance),
     }
     match acc1.withdraw(500) {
-        Some(rem_balance) => {
+        Ok(rem_balance) => {
             println!("Withdrawl Success!, Your Remaining Balance is {rem_balance}")
         }
-        None => println!("Failed to Withdraw, Balance {:?}", acc1.balance),
+        Err(e) => println!("Failed to Withdraw: {:?}, Balance {:?}", e, acc1.balance),
     }
     match acc1.withdraw(30) {
-        Some(rem_balance) => {
+        Ok(rem_balance) => {
             println!("Withdrawl Success!, Your Remaining balance is {rem_balance}")
         }
-        None => println!("Failed to Withdraw, Balance {:?}", acc1.balance),
+        Err(e) => println!("Failed to Withdraw: {:?}, Balance {:?}", e, acc1.balance),
     }
     match acc1.deposit(u64::MAX) {
-        Some(rem_balance) => println!("Deposit Success!, Your Remaining Balance is {rem_balance}"),
-        None => println!("Failed to Deposit, Balance {:?}", acc1.balance),
+        Ok(rem_balance) => println!("Deposit Success!, Your Remaining Balance is {rem_balance}"),
+        Err(e) => println!("Failed to Deposit: {:?}, Balance {:?}", e, acc1.balance),
     }
 
-    let transactions  = [
+    let transactions = [
         Transaction::Deposit(30),
         Transaction::Withdraw(12),
         Transaction::Deposit(130),
@@ -76,8 +83,14 @@ fn main() {
 
     for trx in transactions {
         match acc1.apply(trx) {
-            Some(rem_balance) => println!("{:?} Success!, Your Remaining Balance is {rem_balance}", trx),
-            None => println!("Failed to {:?}, Balance {:?}", trx, acc1.balance),
+            Ok(rem_balance) => println!(
+                "{:?} Success!, Your Remaining Balance is {rem_balance}",
+                trx
+            ),
+            Err(e) => println!(
+                "Failed to {:?} due to: {:?}, Balance {:?}",
+                trx, e, acc1.balance
+            ),
         }
     }
 }
