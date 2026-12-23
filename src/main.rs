@@ -1,4 +1,9 @@
-#[derive(Debug, Copy, Clone)]
+mod bank;
+use bank::Account;
+use bank::Transaction;
+use bank::errors::BankError;
+
+/*#[derive(Debug, Copy, Clone)]
 enum Transaction {
     Deposit(u64),
     Withdraw(u64),
@@ -47,7 +52,7 @@ impl Account {
             Transaction::Withdraw(amount) => self.withdraw(amount),
         }
     }
-}
+}*/
 
 fn main() {
     let mut acc1 = Account::new(21, 100);
